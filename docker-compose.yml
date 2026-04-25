@@ -1,0 +1,55 @@
+services:
+  # PHP 8.4 + Apache application service
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: abiflow_app
+    restart: unless-stopped
+    working_dir: /var/www/html
+    ports:
+      - "8080:80"
+    volumes:
+      - .:/var/www/html
+      - ./docker/php/local.ini:/usr/local/etc/php/conf.d/local.ini
+      - ./docker/apache/abiflow.conf:/etc/apache2/sites-available/000-default.conf
+    networks:
+      - abiflow_network
+    depends_on:
+      db:
+        condition: service_healthy
+
+
+  # MySQL database service
+  db:
+    image: mysql:8.4
+    container_name: abiflow_db
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${DB_DATABASE}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
+      MYSQL_USER: ${DB_USERNAME}
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+    ports:
+      - "3306:3306"
+    volumes:
+      - abiflow_db_data:/var/lib/mysql
+      - ./docker/mysql/my.cnf:/etc/mysql/conf.d/my.cnf
+    networks:
+      - abiflow_network
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${DB_ROOT_PASSWORD}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+
+
+networks:
+  abiflow_network:
+    driver: bridge
+
+volumes:
+  abiflow_db_data:
+    driver: local
+
